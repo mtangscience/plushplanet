@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Plush Planet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <canvas id="minimap" class="lv"></canvas>
+  <div class="pill lv" id="hearts"></div>
+  <div class="pill lv"><span class="coin-ico"></span><span id="coins">0</span></div>
+  <div class="pill lv">Enemies <span id="kos">0/0</span></div>
+  <div class="pill lv">Friends <span id="friends">0/3</span></div>
+  <div class="pill map">⭐ <span id="wallet">0</span> points</div>
+  <div id="hoverbar"><i></i></div>
+  <div class="pill lv" id="buffs"></div>
+  <button class="pill lv" id="bagbtn">🎒 Items (I)</button>
+  <div class="pill lv" id="timer">⏱ <span id="time">0:00.0</span></div>
+  <div id="help">Move <b>WASD</b> · Jump <b>Space</b> (again in mid-air to glide) · Punch <b>J</b> or click (hold to spin) · Camera <b>drag</b> or <b>Q/E</b> <span class="lv">· Items <b>I</b></span> · Menu <b>P</b> · Mute <b>M</b></div>
+</div>
+<div id="touch" class="hidden">
+  <div id="dpad"><b data-d="up">▲</b><b data-d="left">◀</b><b data-d="right">▶</b><b data-d="down">▼</b></div>
+  <button id="tmenu">☰ Menu</button>
+  <button id="tpunch">PUNCH</button>
+  <button id="tjump">JUMP</button>
+</div>
+<div id="bossbar" class="hidden"><b></b><div><i></i></div></div>
+<div id="toast"></div>
+<div id="penalty">−500</div>
+
+<div id="levelcard" class="hidden">
+  <h2 id="cardtitle"></h2>
+  <div id="cardbody"></div>
+  <button class="big" id="playlevel">Play</button>
+  <small id="cardhint"></small>
+</div>
+
+<div id="title" class="screen hidden">
+  <h1 class="logo">Plush Planet</h1>
+  <p>A lovey adventure</p>
+  <button class="big pulse" id="press">Press Start</button>
+  <small class="keys">Press Enter, ✕ or Options</small><small class="taps">Tap to start</small>
+</div>
+
+<div id="menu" class="screen hidden">
+  <h1>Lovey Select</h1>
+  <p>Pick your hero</p>
+  <div id="cards">
+    <button class="card" data-i="0"><canvas width="260" height="260"></canvas><h2>Little Broccoli</h2><span>Fart-powered glide. Jumps highest.</span></button>
+    <button class="card" data-i="1"><canvas width="260" height="260"></canvas><h2>Broccoli</h2><span>Floret-copter glide. Longest punch.</span></button>
+    <button class="card" data-i="2"><canvas width="260" height="260"></canvas><h2>Hwee Hwee</h2><span>Blanket parachute. Glides longest.</span></button>
+    <button class="card locked" data-i="3"><canvas width="260" height="260"></canvas><h2>???</h2><span>Beat the dungeon boss to unlock.</span></button>
+    <button class="card locked" data-i="4"><canvas width="260" height="260"></canvas><h2>???</h2><span>Climb the tower to find out.</span></button>
+  </div>
+  <button id="start" class="big">Choose</button>
+  <small class="keys">Left/right to pick, Enter or ✕ to choose.</small><small class="taps">Tap a lovey, then Choose.</small>
+</div>
+
+<div id="shop" class="screen hidden">
+  <h1>Lovey Store</h1>
+  <p>⭐ <span id="wallet2">0</span> points</p>
+  <div class="items" id="shoplist"></div>
+  <p id="shopnote"></p>
+  <button class="big alt" id="shopclose">Leave store</button>
+</div>
+
+<div id="bag" class="screen hidden">
+  <h1>Items</h1>
+  <div class="items" id="baglist"></div>
+  <small class="keys">Keys 1–4 or ✕ to use. I, Esc or ○ to close.</small><small class="taps">Tap an item to use it.</small>
+  <button class="big alt" id="bagclose">Back</button>
+</div>
+
+<div id="pause" class="screen hidden">
+  <h1>Paused</h1>
+  <button class="big" id="resume">Resume</button>
+  <button class="big alt" id="bagbtn2">Items</button>
+  <button class="big alt" id="quit">Back to map</button>
+  <button class="big alt" id="lovey">Change lovey</button>
+  <button class="big alt" id="totitle">Title screen</button>
+</div>
+
+<div id="win" class="screen hidden">
+  <h1>Level clear!</h1>
+  <div id="stars"></div>
+  <div id="results"></div>
+  <button class="big" id="tomap">World map</button>
+  <button class="big alt" id="next">Next level</button>
+  <button class="big alt" id="again">Play again</button>
+  <button class="big alt" id="watch">Watch replay</button>
+  <button class="big alt" id="quit2">Change lovey</button>
+</div>
+
+<div id="replayui" class="hidden">
+  <div class="band top"><span>● REPLAY</span></div>
+  <div class="band bottom"><button id="skip" class="big alt">Skip</button></div>
+</div>
+
+<div id="error" class="screen hidden"><h1>Couldn't load</h1><p>The 3D library didn't download. Check your internet connection and reload.</p></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
