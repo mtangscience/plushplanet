@@ -444,8 +444,6 @@ const Characters = (() => {
       ear.rotation.z = -s * 0.5;
       ball(ear, earTan, 0, 0, 0, 0.13, 0.155, 0.05);
       ball(ear, tan, 0, -0.01, 0.035, 0.08, 0.1, 0.025);
-      // Flat tan flaps under the chin.
-      ball(body, earTan, s * 0.37, 0.84, 0.4, 0.15, 0.045, 0.085).rotation.z = s * 0.3;
     });
     const arms = [-1, 1].map((s) => {
       const a = group(body, s * 0.34, 0.54, 0.02);
@@ -461,15 +459,15 @@ const Characters = (() => {
     const tag = group(body, 0.45, 0.16, 0.24);
     tag.rotation.set(0, 0.8, -0.4);
     [[0xd9452f, 0.19, 0.11, 0.02], [0xeee6d8, 0.16, 0.08, 0.035]].forEach(([color, x, y, z]) => tag.add(new THREE.Mesh(new THREE.BoxGeometry(x, y, z), soft(color))));
-    return { root, body, head, arms, legs, cape: null, mats: [fur, grey, cream, tan, earTan] };
+    return { root, body, head, arms, legs, cape: null, rolls: 0.67, mats: [fur, grey, cream, tan, earTan] };
   }
 
   const stats = [
     { name: 'Little Broccoli', speed: 8.4, jump: 13.2, hover: 1.0, reach: 1.5, scale: 0.9, radius: 0.45, ability: 'fart' },
     { name: 'Broccoli', speed: 7.2, jump: 12.4, hover: 0.95, reach: 2.2, scale: 1.12, radius: 0.55, ability: 'copter' },
     { name: 'Hwee Hwee', speed: 7.7, jump: 12.6, hover: 1.7, reach: 1.7, scale: 1.0, radius: 0.48, ability: 'blanket' },
-    { name: 'Sunny', speed: 7.9, jump: 12.8, hover: 1.25, reach: 2.0, scale: 1.0, radius: 0.52, ability: 'bubbles' },
-    { name: 'Hoggie', speed: 8.1, jump: 12.7, hover: 1.4, reach: 1.8, scale: 0.95, radius: 0.52, ability: 'leaves' },
+    { name: 'Sunny', speed: 7.9, jump: 12.8, hover: 1.25, reach: 2.0, scale: 1.0, radius: 0.52, ability: 'rush' },
+    { name: 'Hoggie', speed: 8.1, jump: 12.7, hover: 1.4, reach: 1.8, scale: 0.95, radius: 0.52, ability: 'roll' },
   ];
 
   function create(i) {
@@ -489,13 +487,13 @@ const Characters = (() => {
   }
 
   // Shared idle / run / air / punch animation.
-  function animate(c, t, { run = 0, air = false, punch = 0, spin = 0, hover = false } = {}) {
+  function animate(c, t, { run = 0, air = false, punch = 0, spin = 0, hover = false, dash = false } = {}) {
     const s = Math.sin(t * 13) * run;
     if (c.legs.length) {
       c.legs[0].rotation.x = air ? -0.6 : s * 0.9;
       c.legs[1].rotation.x = air ? 0.4 : -s * 0.9;
     }
-    if (c.wheels) c.wheels.forEach((w) => (w.rotation.x += run * 0.3));
+    if (c.wheels) c.wheels.forEach((w) => (w.rotation.x += dash ? 1.3 : run * 0.3));
     if (c.float) c.body.position.y = c.float + Math.sin(t * 3.2) * 0.07;
     else c.body.position.y = air ? 0 : Math.abs(Math.cos(t * 13)) * 0.08 * run + Math.sin(t * 2.5) * 0.012;
     c.body.rotation.x = run * 0.14 + (hover ? 0.1 : 0);
@@ -540,6 +538,17 @@ const Characters = (() => {
       }
       p.needsUpdate = true;
       c.cape.geometry.computeVertexNormals();
+    }
+    if (c.wheels && dash) c.body.rotation.x = 0.22;
+    if (c.rolls) {
+      // Curl up and tumble forward around the middle of the body.
+      c.legs.forEach((l) => (l.visible = !dash));
+      c.body.position.z = 0;
+      if (dash) {
+        const a = t * 24, h = c.rolls;
+        c.body.rotation.set(a, 0, 0);
+        c.body.position.set(0, h - h * Math.cos(a), -h * Math.sin(a));
+      }
     }
   }
 

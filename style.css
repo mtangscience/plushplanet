@@ -147,3 +147,18 @@ body.touch #bossbar { bottom: 70px; width: min(420px, 36vw); }
 #cards { gap: 14px; }
 #cards .card { width: 180px; }
 @media (max-height: 700px) { #cards .card { width: 150px; } }
+/* Solid touch buttons that stay readable over any scenery. */
+#touch > * { background: #1b3d70; border-color: #fff; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+#dpad b { background: #4168a8; }
+#dpad b.on { background: #ffd23f; }
+#tjump { background: #2e9e4c; }
+#tpunch { background: #d1334f; }
+#tjump.down, #tpunch.down { background: #ffd23f; }
+#confirm p { max-width: 520px; }
+/* Upright phones: stack Attack above Jump so neither covers the arrow pad. */
+@media (max-width: 600px) {
+  #dpad { left: calc(12px + env(safe-area-inset-left)); }
+  #tjump { right: calc(16px + env(safe-area-inset-right)); width: 100px; height: 100px; }
+  #tpunch { right: calc(21px + env(safe-area-inset-right)); bottom: calc(146px + env(safe-area-inset-bottom)); }
+  #tmenu { left: calc(56px + env(safe-area-inset-left)); transform: none; bottom: calc(214px + env(safe-area-inset-bottom)); }
+}

@@ -20,12 +20,12 @@
   <div class="pill lv" id="buffs"></div>
   <button class="pill lv" id="bagbtn">🎒 Items (I)</button>
   <div class="pill lv" id="timer">⏱ <span id="time">0:00.0</span></div>
-  <div id="help">Move <b>WASD</b> · Jump <b>Space</b> (again in mid-air to glide) · Punch <b>J</b> or click (hold to spin) · Camera <b>drag</b> or <b>Q/E</b> <span class="lv">· Items <b>I</b></span> · Menu <b>P</b> · Mute <b>M</b></div>
+  <div id="help">Move <b>arrows</b> · Jump <b>A</b> (again in mid-air for your special move) · Punch <b>Q</b> or click (hold to spin) · Camera <b>drag</b> or <b>Z/X</b> <span class="lv">· Items <b>I</b></span> · Menu <b>P</b> · Mute <b>M</b></div>
 </div>
 <div id="touch" class="hidden">
   <div id="dpad"><b data-d="up">▲</b><b data-d="left">◀</b><b data-d="right">▶</b><b data-d="down">▼</b></div>
   <button id="tmenu">☰ Menu</button>
-  <button id="tpunch">PUNCH</button>
+  <button id="tpunch">ATTACK</button>
   <button id="tjump">JUMP</button>
 </div>
 <div id="bossbar" class="hidden"><b></b><div><i></i></div></div>
@@ -82,6 +82,14 @@
   <button class="big alt" id="quit">Back to map</button>
   <button class="big alt" id="lovey">Change lovey</button>
   <button class="big alt" id="totitle">Title screen</button>
+  <button class="big alt" id="clear">Clear Results</button>
+</div>
+
+<div id="confirm" class="screen hidden">
+  <h1>Start over?</h1>
+  <p>This erases all high scores, points, items and unlocked loveys (Sunny, Hoggie and the bridge). It can't be undone.</p>
+  <button class="big" id="keep">Keep my progress</button>
+  <button class="big alt" id="erase">Erase everything</button>
 </div>
 
 <div id="win" class="screen hidden">

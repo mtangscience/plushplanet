@@ -91,8 +91,9 @@
     fart: { bar: '#b6e34f', every: 0.16, start: 'fart', loop: 'toot', burst: () => puffs(9, [0xb6e34f, 0x8fc93a]), trail: () => puffs(2, [0xb6e34f, 0x8fc93a]) },
     copter: { bar: '#4fd69a', every: 0.09, start: 'spinup', loop: 'chop', burst: () => puffs(12, [0x2aa673, 0x8cbf55], { y: 1.9, back: 0, spread: 5, fall: 0.6, size: 0.6, flat: 0.3 }), trail: () => puffs(2, [0x2aa673, 0x8cbf55], { y: 2, back: 0, spread: 4, fall: 0.5, size: 0.45, flat: 0.3 }) },
     blanket: { bar: '#ffd9a8', every: 0.22, start: 'flap', loop: 'rustle', burst: () => puffs(10, [0xffffff, 0xf3e2c8], { y: 0.3, back: 0, spread: 4, fall: 1 }), trail: () => puffs(2, [0xffffff, 0xf3e2c8], { y: 0.15, back: 0.5, spread: 2.5, fall: 1.2, size: 0.6 }) },
-    leaves: { bar: '#e0a45a', every: 0.1, start: 'flap', loop: 'rustle', burst: () => puffs(14, [0xd9822b, 0xc9a24a, 0x9fbf4a], { y: 0.3, back: 0, spread: 4, fall: 1, size: 0.6, flat: 0.25 }), trail: () => puffs(2, [0xd9822b, 0xc9a24a, 0x9fbf4a], { y: 0.3, back: 0.3, spread: 3, fall: 0.8, size: 0.5, flat: 0.25 }) },
-    bubbles: { bar: '#9fe8ff', every: 0.12, start: 'spinup', loop: 'bubble', burst: () => puffs(14, [0xffffff, 0x9fe8ff, 0xd8c2ff], { y: 0.2, back: 0, spread: 3.5, fall: 1.2, size: 0.8 }), trail: () => puffs(2, [0xffffff, 0x9fe8ff, 0xd8c2ff], { y: 0.15, back: 0.3, spread: 2, fall: 0.8, size: 0.6 }) },
+    // Dashes: a short burst forward instead of a glide.
+    rush: { dash: true, bar: '#ff5a4a', every: 0.04, start: 'spinup', loop: 'chop', burst: () => puffs(12, [0xffd23f, 0xff6a2a], { y: 0.2, back: 0.6, spread: 3, fall: 0.5, size: 0.6 }), trail: () => puffs(2, [0xffd23f, 0xff6a2a, 0xffffff], { y: 0.15, back: 0.6, spread: 1, fall: 0.3, size: 0.45 }) },
+    roll: { dash: true, bar: '#e0a45a', every: 0.04, start: 'spin', loop: 'rustle', burst: () => puffs(12, [0xd8c8a8, 0xb59872], { y: 0.2, back: 0.6, spread: 3, fall: 0.5, size: 0.7 }), trail: () => puffs(2, [0xd8c8a8, 0xb59872], { y: 0.2, back: 0.6, spread: 1.5, fall: 0.4, size: 0.55 }) },
   };
 
   function updateBits(dt) {
@@ -121,7 +122,7 @@
 
   // Points to spend, items owned and whether Sunny has been beaten, kept in this browser.
   const SAVE = 'plushPlanet.save';
-  const save = { wallet: 0, items: { heart: 0, slow: 0, sword: 0, shield: 0 }, sunny: false, hoggie: '', axe: false };
+  const save = { wallet: 0, items: { heart: 0, slow: 0, sword: 0, shield: 0 }, sunny: false, hoggie: '', axe: false, bridge: false };
   try {
     const old = JSON.parse(localStorage.getItem(SAVE)) || {};
     Object.assign(save, old, { items: { ...save.items, ...old.items } });
@@ -152,7 +153,7 @@
     },
     bossIntro() {
       const her = world.boss.kind === 'hoggie';
-      toast(`${world.boss.name} ${her ? 'appears' : 'woke up'}! Hit ${her ? 'her' : 'him'} 10 times`, 3);
+      toast(her ? 'The stairs sealed shut! Hit Hoggie 10 times' : 'Sunny woke up! Hit him 10 times', 3);
     },
     spotted() { toast(save.axe ? "There's Hoggie! Chop the tree with your axe" : "Hoggie is up that tree! You need an axe… try Moonlit Ruins", 4); },
     needAxe() { Sound.play('nope'); toast('Too sturdy! Find an axe in Moonlit Ruins', 3); },
@@ -236,7 +237,7 @@
     P.vel.set(0, 0, 0);
     P.hp = P.maxHp;
     P.invuln = 1.5;
-    P.stagger = P.spin = P.punch = 0;
+    P.stagger = P.spin = P.punch = P.dash = 0;
     camFocus.copy(P.pos);
     camYaw = 0;
     camSnap = true;
@@ -253,7 +254,7 @@
     $('penalty').classList.add('show');
   }
 
-  const OVERLAYS = ['title', 'menu', 'shop', 'bag', 'pause', 'win'];
+  const OVERLAYS = ['title', 'menu', 'shop', 'bag', 'pause', 'win', 'confirm'];
   function showOnly(id) {
     OVERLAYS.forEach((o) => $(o).classList.toggle('hidden', o !== id));
     focusAt = 0;
@@ -279,7 +280,7 @@
   function loadWorld(n) {
     if (world) world.dispose();
     level = n;
-    world = World.build(scene, n, { hoggie: save.hoggie, axe: save.axe });
+    world = World.build(scene, n, { hoggie: save.hoggie, axe: save.axe, bridge: save.bridge });
     applyTheme(world.theme);
   }
 
@@ -314,7 +315,7 @@
     hero.sword.visible = hero.shield.visible = hero.axe.visible = false;
     scene.add(hero.root);
     const s = Characters.stats[i];
-    P = { s, groundY: 0, onDeck: false, pos: world.spawn.clone(), vel: V(), checkpoint: world.spawn.clone(), yaw: world.spawnYaw, hp: 3, maxHp: 3, sword: 0, shield: 0, invuln: 0, stagger: 0, grounded: true, ground: null, coyote: 0, buffer: 0, hovering: false, hoverLeft: s.hover, farted: false, toot: 0, punch: 0, charge: 0, spin: 0, run: 0, swung: new Set() };
+    P = { s, dash: 0, groundY: 0, onDeck: false, pos: world.spawn.clone(), vel: V(), checkpoint: world.spawn.clone(), yaw: world.spawnYaw, hp: 3, maxHp: 3, sword: 0, shield: 0, invuln: 0, stagger: 0, grounded: true, ground: null, coyote: 0, buffer: 0, hovering: false, hoverLeft: s.hover, farted: false, toot: 0, punch: 0, charge: 0, spin: 0, run: 0, swung: new Set() };
     time = coinCount = kills = shake = winT = slowT = worldTime = deaths = recLen = 0;
     saved = [];
     trail = [];
@@ -363,8 +364,88 @@
     select(heroIndex);
     showOnly('menu');
   }
+  // Hoggie dashes across the map and hits the switch for the secret bridge.
+  let cutscene = null;
+  function startCutscene(from) {
+    loadWorld('hub');
+    if (hero) scene.remove(hero.root);
+    bits.splice(0).forEach((b) => scene.remove(b.m));
+    blob.visible = false;
+    const hog = Characters.create(4);
+    scene.add(hog.root);
+    const path = new THREE.CatmullRomCurve3([V(-14, 0, 9), V(-5, 0, 10), V(6, 0, 3), V(17.6, 0, 3.2)]);
+    cutscene = { t: 0, from, hog, path, stomped: false };
+    mode = 'cutscene';
+    showOnly(null);
+    ['hud', 'levelcard', 'bossbar'].forEach((id) => $(id).classList.add('hidden'));
+    $('penalty').classList.remove('show');
+    $('replayui').querySelector('span').textContent = 'Meanwhile…';
+    $('replayui').classList.remove('hidden');
+    Sound.init();
+    Sound.music(true, 0);
+    updateCutscene(0);
+  }
+  function updateCutscene(dt) {
+    const c = cutscene, hog = c.hog;
+    c.t += dt;
+    const t = c.t, p = V();
+    let dashing = false, run = 0, yaw = 0;
+    if (t < 2.6) {
+      const k = t / 2.6;
+      p.copy(c.path.getPoint(k));
+      const d = c.path.getTangent(k);
+      yaw = Math.atan2(d.x, d.z);
+      dashing = true;
+    } else if (t < 3.3) {
+      const k = (t - 2.6) / 0.7;
+      p.set(17.6 + 1.7 * k, 0.6 * k + Math.sin(k * Math.PI) * 2.2, 3.2);
+      yaw = Math.PI / 2;
+    } else if (t < 6.6) {
+      p.set(19.3, 0.5 + Math.abs(Math.sin(t * 7)) * 0.35, 3.2);
+      yaw = Math.PI / 2;
+    } else {
+      const k = Math.min(1, (t - 6.6) / 2.2);
+      p.set(19.3 - 31.3 * k, Math.max(0, 0.5 - k * 5), 3.2 - 9.7 * k);
+      yaw = Math.atan2(-31.3, -9.7);
+      dashing = true;
+    }
+    if (!c.stomped && t >= 3.3) {
+      c.stomped = true;
+      Sound.play('slam');
+      toast('Hoggie hit a secret switch!', 2.5);
+    }
+    world.bridge.set(Math.min(1, Math.max(0, (t - 3.3) / 3)));
+    Characters.animate(hog, t, { run, dash: dashing });
+    hog.root.position.copy(p);
+    hog.root.rotation.y = yaw;
+    world.update(dt, t, { pos: V(0, 50, 0), ground: null }, fx);
+    const wide = t > 3.6 && t < 6.6;
+    const want = wide ? V(9, 17, 30) : V(p.x - 2, p.y + 6, p.z + 12);
+    const look = wide ? V(38, -2, 0) : V(p.x, p.y + 1, p.z);
+    if (t === 0) { camera.position.copy(want); c.look = look.clone(); }
+    camera.position.lerp(want, Math.min(1, dt * 3.5));
+    c.look.lerp(look, Math.min(1, dt * 4.5));
+    camera.lookAt(c.look);
+    sun.position.set(c.look.x + 9, 24, c.look.z + 12);
+    sun.target.position.copy(c.look);
+    if (t > 9) endCutscene();
+  }
+  function endCutscene() {
+    if (mode !== 'cutscene') return;
+    const { hog, from } = cutscene;
+    scene.remove(hog.root);
+    cutscene = null;
+    $('replayui').classList.add('hidden');
+    save.bridge = true;
+    persist();
+    goMap(from);
+    toast('A secret bridge appeared! Cross it to explore', 3.5);
+  }
+
   // The world map. After a level you come out next to its gate.
   function goMap(from) {
+    // The first visit after beating Hoggie starts with her cut scene.
+    if (save.hoggie && !save.bridge) return startCutscene(from);
     loadWorld('hub');
     spawnHero(heroIndex);
     const gate = world.spots.find((s) => s.type === 'level' && s.level === from);
@@ -488,8 +569,8 @@
       card.querySelector('h2').textContent = unlocked(i) ? name : '???';
       card.querySelector('span').textContent = unlocked(i) ? text : hint;
     };
-    lock(3, 'Sunny', 'Bubble float. Big heart.', 'Beat the dungeon boss to unlock.');
-    lock(4, 'Hoggie', 'Leaf float. Quick paws.', save.hoggie === 'fled' ? 'She ran away! Go find her.' : 'Climb the tower to find out.');
+    lock(3, 'Sunny', 'Wheel rush. Big heart.', 'Beat the dungeon boss to unlock.');
+    lock(4, 'Hoggie', 'Rolling dash. Quick paws.', save.hoggie === 'fled' ? 'She ran away! Go find her.' : 'Climb the tower to find out.');
   }
   function select(i) {
     const n = Characters.stats.length, step = i < heroIndex ? -1 : 1;
@@ -500,7 +581,7 @@
   }
   const chooseHero = () => goMap();
   const interact = () => {
-    if (!near) return false;
+    if (!near || near.type === 'soon') return false;
     if (near.type === 'shop') openShop();
     else startLevel(heroIndex, near.level);
     return true;
@@ -522,10 +603,20 @@
   $('quit2').onclick = $('lovey').onclick = goSelect;
   $('totitle').onclick = goTitle;
   $('playlevel').onclick = interact;
+  $('clear').onclick = () => { mode = 'confirm'; showOnly('confirm'); };
+  $('keep').onclick = () => backAction();
+  $('erase').onclick = () => {
+    try { localStorage.removeItem(SAVE); localStorage.removeItem(STORE); } catch (e) { /* nothing was stored */ }
+    Object.assign(save, { wallet: 0, items: { heart: 0, slow: 0, sword: 0, shield: 0 }, sunny: false, hoggie: '', axe: false, bridge: false });
+    tables = {};
+    heroIndex = 0;
+    goTitle();
+    toast('All cleared. A fresh start!', 2.5);
+  };
   $('again').onclick = () => startLevel();
   $('next').onclick = () => startLevel(heroIndex, level + 1);
   $('watch').onclick = () => startReplay();
-  $('skip').onclick = () => endReplay();
+  $('skip').onclick = () => (mode === 'cutscene' ? endCutscene() : endReplay());
 
   const backAction = () => {
     if (mode === 'menu') goTitle();
@@ -533,6 +624,7 @@
     else if (mode === 'bag') closeBag();
     else if (mode === 'pause') setPaused(false);
     else if (mode === 'results') goMap(level);
+    else if (mode === 'confirm') { mode = 'pause'; showOnly('pause'); }
   };
 
   addEventListener('keydown', (e) => {
@@ -541,9 +633,10 @@
     keys[e.code] = true;
     if (e.code === 'KeyM') Sound.toggleMute();
     const confirm = e.code === 'Enter' || e.code === 'Space';
-    const prev = ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(e.code);
-    const next = ['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(e.code);
-    if (mode === 'title') { if (confirm) goSelect(); return; }
+    const prev = ['ArrowLeft', 'ArrowUp'].includes(e.code);
+    const next = ['ArrowRight', 'ArrowDown'].includes(e.code);
+    if (mode === 'title') { if (confirm || e.code === 'KeyA') goSelect(); return; }
+    if (mode === 'cutscene') { if (confirm || e.code === 'Escape') endCutscene(); return; }
     if (mode === 'menu') {
       if (prev) select(heroIndex - 1);
       if (next) select(heroIndex + 1);
@@ -552,7 +645,7 @@
       return;
     }
     if (mode === 'replay') { if (confirm || e.code === 'Escape') endReplay(); return; }
-    if (['shop', 'bag', 'pause', 'results'].includes(mode)) {
+    if (['shop', 'bag', 'pause', 'results', 'confirm'].includes(mode)) {
       if (prev) moveFocus(-1);
       if (next) moveFocus(1);
       if (confirm) pressFocus();
@@ -566,8 +659,8 @@
     if (e.code === 'KeyP' || e.code === 'Escape') setPaused(true);
     if (mode === 'play' && (e.code === 'KeyI' || e.code === 'Tab')) openBag();
     if (mode === 'map' && e.code === 'Enter') interact();
-    if (e.code === 'Space') pressed.jump = true;
-    if (e.code === 'KeyJ' || e.code === 'KeyK') pressed.punch = true;
+    if (e.code === 'KeyA' || e.code === 'Space') pressed.jump = true;
+    if (e.code === 'KeyQ') pressed.punch = true;
   });
   addEventListener('keyup', (e) => (keys[e.code] = false));
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; drag = null; if (mode === 'play') setPaused(true); });
@@ -646,12 +739,12 @@
   // Returns movement and held buttons; also records one-frame presses.
   function readInput(dt) {
     const k = (...c) => c.some((n) => keys[n]);
-    let x = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
-    let y = (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
+    let x = (k('ArrowRight') ? 1 : 0) - (k('ArrowLeft') ? 1 : 0);
+    let y = (k('ArrowUp') ? 1 : 0) - (k('ArrowDown') ? 1 : 0);
     x += touch.x;
     y += touch.y;
-    let jump = !!keys.Space || touch.jump, punch = k('KeyJ', 'KeyK') || mouseDown || touch.punch;
-    camYaw += ((keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0)) * 2.2 * dt;
+    let jump = k('KeyA', 'Space') || touch.jump, punch = k('KeyQ') || mouseDown || touch.punch;
+    camYaw += ((keys.KeyZ ? 1 : 0) - (keys.KeyX ? 1 : 0)) * 2.2 * dt;
 
     const pad = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean);
     if (pad) {
@@ -680,9 +773,11 @@
         if (next) select(heroIndex + 1);
         if (hit(0) || hit(9)) chooseHero();
         else if (hit(1)) goTitle();
+      } else if (mode === 'cutscene') {
+        if (hit(0) || hit(9)) endCutscene();
       } else if (mode === 'replay') {
         if (hit(0) || hit(9)) endReplay();
-      } else if (['shop', 'bag', 'pause', 'results'].includes(mode)) {
+      } else if (['shop', 'bag', 'pause', 'results', 'confirm'].includes(mode)) {
         if (prev) moveFocus(-1);
         if (next) moveFocus(1);
         if (hit(0)) pressFocus();
@@ -813,7 +908,7 @@
     const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
     const mx = fwdX * input.y - fwdZ * input.x, mz = fwdZ * input.y + fwdX * input.x;
     const moving = Math.hypot(mx, mz);
-    if (P.stagger <= 0) {
+    if (P.stagger <= 0 && !(P.dash > 0)) {
       const k = Math.min(1, dt * (P.grounded ? 14 : 7));
       P.vel.x += (mx * s.speed - P.vel.x) * k;
       P.vel.z += (mz * s.speed - P.vel.z) * k;
@@ -829,7 +924,17 @@
     P.buffer -= dt;
     if (pressed.jump) {
       if (P.coyote > 0) P.buffer = 0.001;
-      else if (P.hoverLeft > 0) {
+      else if (abilities[s.ability].dash) {
+        if (P.hoverLeft > 0 && !P.farted) {
+          P.farted = true;
+          P.jumping = false;
+          P.dash = 0.45;
+          P.hoverLeft = 0;
+          P.swung.clear();
+          abilities[s.ability].burst();
+          Sound.play(abilities[s.ability].start);
+        }
+      } else if (P.hoverLeft > 0) {
         P.hovering = true;
         P.buffer = -1;
         if (!P.farted) {
@@ -855,6 +960,18 @@
 
     P.vel.y -= GRAVITY * dt;
     P.vel.y = Math.max(P.vel.y, -26);
+    if (P.dash > 0) {
+      P.dash -= dt;
+      const stop = P.dash <= 0 || P.stagger > 0;
+      const speed = stop ? s.speed : 17;
+      P.vel.set(Math.sin(P.yaw) * speed, 0, Math.cos(P.yaw) * speed);
+      P.toot -= dt;
+      const a = abilities[s.ability];
+      if (P.toot <= 0) { P.toot = a.every; a.trail(); Sound.play(a.loop); }
+      // Anything you barrel into gets knocked for six.
+      attack(true);
+      if (stop) P.dash = 0;
+    }
     if (P.hovering) {
       P.hoverLeft -= dt;
       P.vel.y = Math.max(P.vel.y, -0.8);
@@ -935,7 +1052,7 @@
         P.vel.y = 11;
         P.hoverLeft = s.hover;
         P.farted = false;
-      } else if (e.stun <= 0 && !e.harmless && P.spin <= 0) fx.hurt(e.pos);
+      } else if (e.stun <= 0 && !e.harmless && P.spin <= 0 && !(P.dash > 0)) fx.hurt(e.pos);
     }
 
     blockEnemies(P.pos, s.radius);
@@ -954,6 +1071,17 @@
     });
 
     if (P.grounded) P.groundY = P.pos.y;
+    const t = world.tower;
+    if (t && !t.sealed && P.grounded && P.pos.y > t.top - 0.05) {
+      // Only once you're past the stairwell and properly on the roof.
+      const turn = Math.PI * 2, past = (((Math.atan2(P.pos.x, P.pos.z) - t.entry) % turn) + turn) % turn;
+      if (past > 0.08 && past < turn - 2.05) {
+        t.seal();
+        P.checkpoint.set(Math.sin(t.entry + 0.3) * 10.5, t.top, Math.cos(t.entry + 0.3) * 10.5);
+        Sound.play('slam');
+        shake = 0.4;
+      }
+    }
     // Inside the tower, a long drop through a gap counts as a fall.
     if (P.pos.y < -12 || P.pos.y < P.checkpoint.y - 14 || (world.tower && P.pos.y < P.groundY - 6)) respawn('Whoops! Try again');
     if (P.grounded && P.ground === world.goal) win();
@@ -1056,6 +1184,7 @@
   function startReplay() {
     if (rec.length < 2) return;
     mode = 'replay';
+    $('replayui').querySelector('span').textContent = '● REPLAY';
     replay = { i: 0, wait: 0, elapsed: 0, total: rec.reduce((sum, f) => sum + f.dt, 0), end: replay ? replay.end : snapshot(), shot: -1, puff: 0 };
     bits.splice(0).forEach((b) => scene.remove(b.m));
     showOnly(null);
@@ -1081,7 +1210,7 @@
     P.pos.copy(f.pos);
     P.yaw = f.yaw;
     replay.puff -= dt;
-    if (f.anim.hover && replay.puff <= 0) { const a = abilities[P.s.ability]; replay.puff = a.every; a.trail(); }
+    if ((f.anim.hover || f.anim.dash) && replay.puff <= 0) { const a = abilities[P.s.ability]; replay.puff = a.every; a.trail(); }
     if (f.winning && Math.random() < dt * 30) confetti();
     const floor = floorUnder(f.pos.x, f.pos.z, f.pos.y);
     blob.visible = !!floor;
@@ -1262,7 +1391,7 @@
     sun.target.position.copy(camFocus);
   }
 
-  const heroAnim = () => ({ run: P.grounded ? P.run : 0, air: !P.grounded && mode === 'play', punch: Math.max(0, P.punch), spin: P.spin, hover: P.hovering });
+  const heroAnim = () => ({ run: P.grounded ? P.run : 0, air: !P.grounded && mode === 'play', punch: Math.max(0, P.punch), spin: P.spin, hover: P.hovering, dash: P.dash > 0 });
 
   function drawHero(dt) {
     Characters.animate(hero, time, heroAnim());
@@ -1306,20 +1435,27 @@
     worldTime += dt;
     time += dt;
     world.update(dt, worldTime, P, fx);
+    const oldX = P.pos.x, oldZ = P.pos.z;
     updatePlayer(dt, input);
-    const off = Math.hypot(P.pos.x, P.pos.z);
-    if (off > 20.5) { P.pos.x *= 20.5 / off; P.pos.z *= 20.5 / off; }
-    const spot = world.spots.find((s) => Math.hypot(P.pos.x - s.x, P.pos.z - s.z) < 4.2) || null;
+    // Stay on the islands and the bridge, sliding along their edges.
+    const walkable = (x, z) => Math.hypot(x, z) <= 20.8 || (world.bridge.open && ((x > 18 && x < 37.5 && Math.abs(z) <= 1.8) || Math.hypot(x - 58, z) <= 22.6));
+    if (!walkable(P.pos.x, P.pos.z)) {
+      if (walkable(P.pos.x, oldZ)) P.pos.z = oldZ;
+      else if (walkable(oldX, P.pos.z)) P.pos.x = oldX;
+      else { P.pos.x = oldX; P.pos.z = oldZ; }
+    }
+    const spot = world.spots.find((s) => (!s.live || s.live()) && Math.hypot(P.pos.x - s.x, P.pos.z - s.z) < 4.2) || null;
     if (spot !== near) {
       near = spot;
       $('levelcard').classList.toggle('hidden', !near);
       if (near) {
         $('toast').classList.remove('show');
-        const shop = near.type === 'shop';
-        $('cardtitle').textContent = shop ? 'Lovey Store' : World.themes[near.level].name;
-        $('cardbody').innerHTML = shop ? `<p>You have ${save.wallet.toLocaleString()} points</p>` : topTable(near.level);
+        const shop = near.type === 'shop', soon = near.type === 'soon';
+        $('cardtitle').textContent = shop ? 'Lovey Store' : soon ? near.name : World.themes[near.level].name;
+        $('cardbody').innerHTML = shop ? `<p>You have ${save.wallet.toLocaleString()} points</p>` : soon ? '<p>A new level is coming soon!</p>' : topTable(near.level);
         $('playlevel').textContent = shop ? 'Shop' : 'Play';
-        $('cardhint').textContent = touchOn ? '' : 'Press Enter or ✕';
+        $('playlevel').classList.toggle('hidden', soon);
+        $('cardhint').textContent = touchOn || soon ? '' : 'Press Enter or ✕';
         Sound.play('rustle');
       }
     }
@@ -1342,6 +1478,8 @@
         p.c.root.rotation.y = i === heroIndex ? Math.sin(menuT * 1.3) * 0.7 : 0;
         p.r.render(p.sc, p.cam);
       });
+    } else if (mode === 'cutscene') {
+      updateCutscene(dt);
     } else if (mode === 'map') {
       updateMap(dt, input);
     } else if (mode === 'play' || mode === 'win') {
@@ -1389,7 +1527,7 @@
 
   // Hooks used for automated play-testing.
   window.__game = {
-    start: startLevel, map: goMap, use: useItem, bag: openBag, save,
+    start: startLevel, map: goMap, get camera() { return camera; }, use: useItem, bag: openBag, save,
     step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) frame(dt); renderer.render(scene, camera); },
     keys, pressed,
     get state() { return { mode, P, world, coinCount, kills, deaths, saved: saved.length, finishTime, time, level, recorded: rec.length }; },

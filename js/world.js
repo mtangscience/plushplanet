@@ -54,7 +54,7 @@ const World = (() => {
     const root = new THREE.Group();
     scene.add(root);
     const platforms = [], coins = [], enemies = [], crates = [], bars = [], pendulums = [], geysers = [], shots = [], checkpoints = [], clouds = [], friends = [], spikes = [], spots = [], solids = [];
-    let tower = null, quest = null, axe = null, dawn = false, dawnT = 0, sunDisc = null, dome = null, deckMats = [];
+    let bridge = null, tower = null, quest = null, axe = null, dawn = false, dawnT = 0, sunDisc = null, dome = null, deckMats = [];
     const nearHidden = []; // roof decorations that would block the view up close
     // Something you can't walk through: a post of radius r standing from y to y + h.
     const solid = (x, y, z, r, h, live, stand) => solids.push({ x, y, z, r, top: y + h, live, stand });
@@ -388,7 +388,12 @@ const World = (() => {
       deckMats = [deck(), deck()];
       arc(0, OUT, entry, entry + Math.PI * 2 - 2, top, 0, 0.6, deckMats[0]);
       arc(0, IN, entry - 2, entry + 0.002, top, 0, 0.6, deckMats[1]);
-      tower = { inner: IN, outer: OUT, top, entry };
+      // Once you're up, this piece slides across the stairwell.
+      deckMats.push(deck());
+      const lid = arc(IN, OUT, entry - 2.001, entry + 0.002, top, 0, 0.6, deckMats[2]);
+      lid.off = true;
+      lid.obj.visible = false;
+      tower = { inner: IN, outer: OUT, top, entry, sealed: false, seal() { tower.sealed = true; lid.off = false; lid.obj.visible = true; } };
       sunnyOrHoggie(top);
       const [gx, gz] = at(entry + Math.PI, 7);
       finish(gx, top + 0.6, gz);
@@ -492,7 +497,7 @@ const World = (() => {
       g.position.set(0, top, 0);
       boss = { kind: 'hoggie', boss: true, name: 'Hoggie', g, inner, mats: model.mats, mat: { color: new THREE.Color(0x93877b) }, plat: { x: 0, z: 0, y: top, r: 12.8, wake: 0.1 }, pos: g.position };
       register(boss, top, 1.55, 10);
-      Object.assign(boss, { max: 10, timer: 2, active: false, harmless: false, armored: false, next: 0, attacks: ['push', 'quills', 'stomp', 'spin'] });
+      Object.assign(boss, { max: 10, timer: 2, active: false, harmless: false, armored: false, next: 0, attacks: ['push', 'quills'] });
       makeWave();
     }
     function makeWave() {
@@ -862,7 +867,7 @@ const World = (() => {
     }
 
     // Lettered sign that always faces the camera.
-    function sign(text, x, y, z, color) {
+    function sign(text, x, y, z, color, parent = root) {
       const c = document.createElement('canvas');
       c.width = 512;
       c.height = 112;
@@ -884,8 +889,132 @@ const World = (() => {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false }));
       sp.position.set(x, y, z);
       sp.scale.set(6.4, 1.4, 1);
-      root.add(sp);
+      parent.add(sp);
     }
+    // The secret half of the map: a bridge to snow, desert, lake and forest.
+    function eastLand() {
+      const CX = 58, open = !!flags.bridge;
+      const land = new THREE.Group(), planks = [];
+      root.add(land);
+      const floor = (p) => { p.off = !open; platforms.push(p); return p; };
+      const floors = [
+        floor({ type: 'box', x: 28, y: 0, z: 0, w: 14, d: 4.4, h: 0.6, dx: 0, dy: 0, dz: 0 }),
+        floor({ type: 'disc', x: CX, y: 0, z: 0, r: 24, h: 2, dx: 0, dy: 0, dz: 0 }),
+      ];
+      bridge = {
+        open,
+        set(k) {
+          // Planks drop into place one by one while the land rises out of the clouds.
+          land.visible = k > 0;
+          land.position.y = -18 * Math.pow(1 - Math.min(1, k * 1.4), 2);
+          planks.forEach((p, i) => {
+            const at = Math.min(1, Math.max(0, k * 1.6 * planks.length - i * 1.3 - 3));
+            p.visible = at > 0;
+            p.position.y = -0.15 - (1 - at) * 5;
+          });
+          button.position.y = k > 0 ? 0.32 : 0.55;
+          if (k >= 1) { bridge.open = true; floors.forEach((p) => (p.off = false)); }
+        },
+      };
+      // The switch beside the bridge.
+      mesh(new THREE.CylinderGeometry(0.9, 1.05, 0.35, 24), glossy(0x8d7b8f), root, 19.3, 0.18, 3.2);
+      const button = mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.35, 24), glossy(0xe0242f), root, 19.3, 0.55, 3.2);
+      const wood = glossy(0xb9814a, { roughness: 0.8 });
+      for (let i = 0; i < 14; i++) {
+        const g = new THREE.Group();
+        g.position.set(21.6 + i, 0, 0);
+        mesh(new THREE.BoxGeometry(0.92, 0.3, 4.4), wood, g);
+        [-2.1, 2.1].forEach((z) => mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.2, 8), wood, g, 0, 0.7, z));
+        [-2.1, 2.1].forEach((z) => mesh(new THREE.BoxGeometry(1.02, 0.12, 0.12), wood, g, 0, 1.25, z));
+        root.add(g);
+        planks.push(g);
+      }
+      mesh(new THREE.CylinderGeometry(24, 24, 0.5, 64), glossy(0x8fd070), land, CX, -0.27, 0);
+      mesh(new THREE.CylinderGeometry(23, 11, 4, 48), glossy(0x9a6b45, { roughness: 0.8 }), land, CX, -2.5, 0);
+      const wedge = (a, color) => {
+        const m = mesh(arcGeo(0, 23.7, a, a + Math.PI / 2, 0.06), glossy(color, { roughness: 0.85 }), land, CX, 0.02, 0);
+        m.castShadow = false;
+      };
+      wedge(Math.PI, 0xf2f7ff);        // snow: north-west
+      wedge(Math.PI / 2, 0xecc979);    // desert: north-east
+      wedge(0, 0x9fd68a);              // lake: south-east
+      wedge(Math.PI * 1.5, 0x3f9a54);  // forest: south-west
+      const at = (dx, dz) => [CX + dx, dz];
+      const post = (dx, dz, r, h) => solid(CX + dx, 0, dz, r, h, () => bridge.open);
+      const area = (name, dx, dz, color) => {
+        const [x, z] = at(dx, dz);
+        mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.6, 8), wood, land, x, 1.8, z);
+        post(dx, dz, 0.3, 3.6);
+        sign(name, x, 4.3, z, color, land);
+        spots.push({ type: 'soon', name, x, z, live: () => bridge.open });
+      };
+      const white = glossy(0xffffff, { roughness: 0.9 }), coal = glossy(0x222222), orange = glossy(0xff8a2a);
+      const pine = (dx, dz, s, snowy) => {
+        const [x, z] = at(dx, dz);
+        mesh(new THREE.CylinderGeometry(0.22 * s, 0.3 * s, s, 8), wood, land, x, 0.5 * s, z);
+        [0, 1, 2].forEach((i) => mesh(new THREE.ConeGeometry((1.3 - i * 0.3) * s, 1.4 * s, 12), glossy(snowy && i === 2 ? 0xffffff : snowy ? 0x2f7a68 : 0x1f7a3c), land, x, (1.4 + i * 0.8) * s, z));
+        post(dx, dz, 0.45 * s, 3 * s);
+      };
+
+      // Snow
+      area('❄ Snowy Peaks', -8, -8, '#3d7fc4');
+      [[-16, -5], [-6, -17]].forEach(([dx, dz]) => {
+        const [x, z] = at(dx, dz);
+        [[0.9, 0.8], [0.65, 2.0], [0.45, 2.9]].forEach(([r, y]) => mesh(puff, white, land, x, y, z).scale.setScalar(r));
+        [-0.15, 0.15].forEach((k) => mesh(puff, coal, land, x + k, 3.05, z + 0.42).scale.setScalar(0.07));
+        mesh(new THREE.ConeGeometry(0.09, 0.45, 8), orange, land, x, 2.9, z + 0.6).rotation.x = Math.PI / 2;
+        post(dx, dz, 0.9, 3);
+      });
+      [[-19, -9, 1.3], [-13, -15, 1.6], [-10, -19, 1.1], [-17, -13, 1], [-3, -20, 1.2]].forEach(([dx, dz, s]) => pine(dx, dz, s, true));
+      [[-12, -9, 2], [-4, -13, 1.4]].forEach(([dx, dz, s]) => { const [x, z] = at(dx, dz); mesh(puff, white, land, x, 0, z).scale.set(s * 1.4, s * 0.35, s); });
+
+      // Desert
+      area('☀ Sandy Dunes', 8, -8, '#c4862a');
+      const cactus = glossy(0x3f9a4a);
+      [[6, -17, 1.2], [17, -6, 1], [13, -17, 0.8], [3, -12, 0.9]].forEach(([dx, dz, s]) => {
+        const [x, z] = at(dx, dz);
+        mesh(new THREE.CylinderGeometry(0.4 * s, 0.4 * s, 3 * s, 12), cactus, land, x, 1.5 * s, z);
+        mesh(puff, cactus, land, x, 3 * s, z).scale.setScalar(0.4 * s);
+        [-1, 1].forEach((k) => {
+          mesh(new THREE.CylinderGeometry(0.22 * s, 0.22 * s, 0.8 * s, 8), cactus, land, x + k * 0.6 * s, 1.5 * s, z).rotation.z = Math.PI / 2;
+          mesh(new THREE.CylinderGeometry(0.22 * s, 0.22 * s, 1.1 * s, 8), cactus, land, x + k * 0.95 * s, 2 * s, z);
+        });
+        post(dx, dz, 0.55 * s, 3 * s);
+      });
+      [[14, -11, 3.2], [19, -10, 2]].forEach(([dx, dz, s]) => {
+        const [x, z] = at(dx, dz);
+        mesh(new THREE.ConeGeometry(s, s * 1.3, 4), glossy(0xd9a94f, { roughness: 0.9 }), land, x, s * 0.65, z).rotation.y = Math.PI / 4;
+        post(dx, dz, s * 0.75, s);
+      });
+
+      // Lake
+      area('🌊 Crystal Lake', 6, 7, '#1f7fa8');
+      const [wx, wz] = at(12.5, 12);
+      mesh(new THREE.CylinderGeometry(7.4, 7.4, 0.1, 40), glossy(0xe8d9a8), land, wx, 0.1, wz);
+      mesh(new THREE.CylinderGeometry(6.6, 6.6, 0.12, 40), glossy(0x3fb6e8, { roughness: 0.08, metalness: 0.3 }), land, wx, 0.14, wz);
+      post(12.5, 12, 6.7, 1);
+      [[-3, -2], [2, 1], [-1, 3.5], [3.5, -2.5]].forEach(([dx, dz]) => {
+        mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.08, 16, 1, false, 0.5, 5.5), glossy(0x2f9a4a), land, wx + dx, 0.24, wz + dz);
+        mesh(puff, glossy(0xff9ecb), land, wx + dx, 0.42, wz + dz).scale.setScalar(0.18);
+      });
+      for (let i = 0; i < 18; i++) {
+        const a = i * 0.9 + 0.3, x = wx + Math.sin(a) * 7, z = wz + Math.cos(a) * 7;
+        mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.3, 6), cactus, land, x, 0.65, z);
+        mesh(puff, glossy(0x8a5a32), land, x, 1.35, z).scale.set(0.12, 0.28, 0.12);
+      }
+
+      // Forest
+      area('🌲 Deep Forest', -8, 8, '#2a7a3a');
+      [[-13, 5, 1.4], [-18, 7, 1.7], [-6, 13, 1.3], [-12, 13, 1.9], [-16, 14, 1.2], [-4, 19, 1.6], [-10, 19, 1.4], [-20, 3, 1.1], [-3, 9, 1], [-14, 18, 1.5]].forEach(([dx, dz, s]) => pine(dx, dz, s, false));
+      [[-7, 16], [-15, 10], [-11, 6]].forEach(([dx, dz]) => {
+        const [x, z] = at(dx, dz);
+        mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.5, 8), white, land, x, 0.25, z);
+        mesh(puff, glossy(0xe0455e), land, x, 0.55, z).scale.set(0.45, 0.3, 0.45);
+      });
+
+      bridge.set(open ? 1 : 0);
+    }
+
     // World map: walk up to a gate to play it, or to the stall to shop.
     function worldMap() {
       disc(0, 0, 0, 22, 0x7fd95f, 0x9a6b45);
@@ -933,12 +1062,15 @@ const World = (() => {
       spots.push({ type: 'shop', x: sx, z: sz });
 
       cloudBank(0xffffff, 0x88aacc);
+      // Keep clouds below the land to the east.
+      clouds.forEach((c) => { if (c.position.x > 10 && Math.abs(c.position.z) < 50) c.position.y = -16 - Math.random() * 5; });
+      eastLand();
       function tree(x, z, s) {
         mesh(new THREE.CylinderGeometry(0.18 * s, 0.26 * s, 1.4 * s, 10), glossy(0x9b6436), root, x, 0.7 * s, z);
         mesh(puff, glossy(0x2fbf6b), root, x, 1.9 * s, z).scale.setScalar(0.9 * s);
         solid(x, 0, z, 0.3 * s + 0.1, 2.5 * s);
       }
-      [[-19, 4, 1.6], [-16, 12, 1.2], [-7, 18, 1.4], [7, 18, 1.2], [18, -2, 1.3], [-18, -9, 1.3], [17, -11, 1.5], [-6, -19, 1.7], [6, -19, 1.4], [19, 8, 1.1]].forEach((t) => tree(...t));
+      [[-19, 4, 1.6], [-16, 12, 1.2], [-7, 18, 1.4], [7, 18, 1.2], [-18, -9, 1.3], [17, -11, 1.5], [-6, -19, 1.7], [6, -19, 1.4], [19, 8, 1.1]].forEach((t) => tree(...t));
       sprinkle([{ x: 0, y: 0, z: 0, w: 30, d: 30 }, { x: 0, y: 0, z: 0, w: 30, d: 30 }], [0xff6fae, 0xffffff, 0xffd23f], 0.06, 0.13);
     }
 
@@ -1064,10 +1196,13 @@ const World = (() => {
         face();
         e.inner.position.x = Math.sin(t * 60) * 0.14;
         e.inner.rotation.x = -0.25;
-        if (e.timer <= 0) { e.state = 'push'; e.timer = 0.75; e.dir.set(dx, 0, dz).normalize(); }
+        if (e.timer <= 0) { e.state = 'push'; e.timer = e.kind === 'hoggie' ? 1.3 : 0.75; e.dir.set(dx, 0, dz).normalize(); }
       } else if (e.state === 'push') {
         e.inner.rotation.x = 0.35;
-        move(e.dir.x, e.dir.z, 14);
+        // Hoggie steers toward you a little as she rolls.
+        if (e.kind === 'hoggie' && dist > 3) e.dir.lerp(V(dx / dist, 0, dz / dist), Math.min(1, dt * 1.8)).normalize();
+        if (e.kind === 'hoggie') face();
+        move(e.dir.x, e.dir.z, e.kind === 'hoggie' ? 11.5 * rage : 14);
         if (e.timer <= 0) { e.state = 'tired'; e.timer = 1.8; }
       } else if (e.state === 'spinReady') {
         e.g.rotation.y += dt * 4 * (1 - e.timer);
@@ -1082,15 +1217,16 @@ const World = (() => {
       } else if (e.state === 'quillsReady') {
         face();
         e.inner.scale.set(1.2, 0.8, 1.2);
-        if (e.timer <= 0) {
-          // A volley of quills: one at you, five around you.
-          lob(e, player.pos, fx, 0x5c4a3e);
-          for (let i = 0; i < 5; i++) {
-            const q = (i / 5) * Math.PI * 2 + t;
-            lob(e, V(player.pos.x + Math.cos(q) * 3.4, 0, player.pos.z + Math.sin(q) * 3.4), fx, 0x5c4a3e);
-          }
-          e.state = 'tired'; e.timer = 2.4;
+        if (e.timer <= 0) { e.state = 'quills'; e.timer = 0.9; e.volley = 0; }
+      } else if (e.state === 'quills') {
+        // Two fans of spikes, shot straight at you: jump them or slip between.
+        face();
+        if (e.volley === 0 || (e.volley === 1 && e.timer < 0.45)) {
+          const aim = Math.atan2(dx, dz) + (e.volley ? 0.13 : 0);
+          for (let i = -2; i <= 2; i++) spike(e, aim + i * 0.26, fx);
+          e.volley++;
         }
+        if (e.timer <= 0) { e.state = 'tired'; e.timer = 2.2; }
       } else if (e.state === 'tired') {
         e.harmless = true;
         e.inner.rotation.z = Math.sin(t * 5) * 0.14;
@@ -1099,7 +1235,11 @@ const World = (() => {
       }
       const rolling = e.state === 'push' || (e.state === 'idle' && dist > 3.4) || e.state === 'spin';
       // Hoggie curls up and rolls instead of shoving.
-      if (e.kind === 'hoggie' && e.state === 'push') { e.inner.rotation.x = t * 18; e.inner.position.y = 1.2; }
+      if (e.kind === 'hoggie' && e.state === 'push') {
+        const a = t * 18, h = 1.68;
+        e.inner.rotation.x = a;
+        e.inner.position.set(0, h - h * Math.cos(a), -h * Math.sin(a));
+      }
       if (rolling && e.wheels) e.wheels.forEach((q) => (q.rotation.x += dt * (e.state === 'push' ? 22 : 9)));
       if (e.arms) e.arms.forEach((arm, i) => {
         const side = i ? 1 : -1;
@@ -1276,6 +1416,16 @@ const World = (() => {
       if (e.ring) e.ring.position.set(e.pos.x, p.y + 0.1, e.pos.z);
     }
 
+    function spike(e, angle, fx) {
+      const m = mesh(new THREE.ConeGeometry(0.2, 0.9, 10), glossy(0x5c4a3e, { emissive: 0x6a3a1a, emissiveIntensity: 0.6 }), root);
+      const vel = V(Math.sin(angle) * 13, 0, Math.cos(angle) * 13);
+      m.position.set(e.pos.x + Math.sin(angle) * 1.5, e.plat.y + 0.75, e.pos.z + Math.cos(angle) * 1.5);
+      m.quaternion.setFromUnitVectors(V(0, 1, 0), vel.clone().normalize());
+      const mark = new THREE.Object3D();
+      root.add(mark);
+      shots.push({ m, mark, vel, age: 0, G: 0, floor: e.plat.y, life: 1.7, quiet: true });
+      fx.sound('shoot');
+    }
     function lob(e, target, fx, color = 0x9cff3d) {
       const from = V(e.pos.x, e.pos.y + 1.6, e.pos.z), to = V(target.x, e.plat.y, target.z), T = 1.15, G = 18;
       const vel = V((to.x - from.x) / T, (to.y - from.y + 0.5 * G * T * T) / T, (to.z - from.z) / T);
@@ -1381,7 +1531,7 @@ const World = (() => {
         s.mark.scale.setScalar(1 + Math.sin(t * 20) * 0.1);
         const p = s.m.position;
         if (Math.hypot(p.x - player.pos.x, p.z - player.pos.z) < 0.75 && Math.abs(p.y - (player.pos.y + 0.8)) < 1) { fx.hurt(p); removeShot(i); }
-        else if ((p.y <= s.floor && s.vel.y < 0) || s.age > 3) { fx.splat(p); removeShot(i); }
+        else if ((p.y <= s.floor && s.vel.y < 0) || s.age > (s.life || 3)) { if (!s.quiet) fx.splat(p); removeShot(i); }
       }
 
       for (let i = coins.length - 1; i >= 0; i--) {
@@ -1424,7 +1574,7 @@ const World = (() => {
     }
     function dispose() { scene.remove(root); }
 
-    return { level, spots, solids, tower, quest, chop, axe, get dawn() { return dawnT; }, get boss() { return boss; }, theme: themes[hub ? 0 : level], platforms, coins, enemies, crates, checkpoints, friends, rescue, actors, coinGoal, pad, padMesh, goal, spawn: tower ? V(0, 0, 10.5) : V(0, 0, hub || !level ? 6 : 4), spawnYaw: tower ? Math.PI / 2 : Math.PI, update, hit, smash, reset, dispose };
+    return { level, bridge, spots, solids, tower, quest, chop, axe, get dawn() { return dawnT; }, get boss() { return boss; }, theme: themes[hub ? 0 : level], platforms, coins, enemies, crates, checkpoints, friends, rescue, actors, coinGoal, pad, padMesh, goal, spawn: tower ? V(0, 0, 10.5) : V(0, 0, hub || !level ? 6 : 4), spawnYaw: tower ? Math.PI / 2 : Math.PI, update, hit, smash, reset, dispose };
   }
 
   return { build, themes };
